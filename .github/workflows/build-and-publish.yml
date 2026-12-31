@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub Release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -96,7 +96,8 @@ jobs:
           $tag = "v$env:PACKAGE_VERSION"
           git ls-remote --exit-code --tags origin "refs/tags/$tag"
           if ($LASTEXITCODE -eq 0) {
-            throw "Tag $tag already exists. Choose a new version before publishing."
+            Write-Host "Tag $tag already exists. Skipping release."
+            exit 0
           }
           if ($LASTEXITCODE -ne 2) {
             throw 'Could not check the remote tag.'
