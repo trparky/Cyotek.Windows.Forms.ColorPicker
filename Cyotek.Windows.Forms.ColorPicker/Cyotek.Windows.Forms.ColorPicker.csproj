@@ -51,7 +51,7 @@
 
   <PropertyGroup>
     <!-- Temporary -->
-    <NoWarn>1701;1702;612;618</NoWarn>
+    <NoWarn>1701;1702;612;618,WFO1000</NoWarn>
   </PropertyGroup>
 
   <!-- Package Support -->
