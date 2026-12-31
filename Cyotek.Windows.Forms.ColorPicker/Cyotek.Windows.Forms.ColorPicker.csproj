@@ -59,7 +59,7 @@
   <PropertyGroup>
     <Authors>Cyotek</Authors>
     <Owners>Cyotek</Owners>
-    <VersionPrefix>2.0.1</VersionPrefix>
+    <VersionPrefix>2.0.2</VersionPrefix>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/cyotek/Cyotek.Windows.Forms.ColorPicker</PackageProjectUrl>
     <RepositoryUrl>https://github.com/cyotek/Cyotek.Windows.Forms.ColorPicker.git</RepositoryUrl>

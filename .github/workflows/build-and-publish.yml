@@ -86,7 +86,7 @@ jobs:
           if (-not (Test-Path -LiteralPath $output -PathType Container)) {
             throw "Library output directory not found: $output"
           }
-          $archive = "artifacts/ColorPicker-$env:PACKAGE_VERSION.zip"
+          $archive = "artifacts/ColorPicker.zip"
           Compress-Archive -Path "$output/*" -DestinationPath $archive -CompressionLevel Optimal
 
       - name: Upload build artifacts
