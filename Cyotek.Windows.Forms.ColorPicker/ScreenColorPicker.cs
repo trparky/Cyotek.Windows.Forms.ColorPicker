@@ -428,12 +428,8 @@ namespace Cyotek.Windows.Forms
     protected virtual void CreateSnapshotImage()
     {
       Size size;
-
-      if (_snapshotImage != null)
-      {
-        _snapshotImage.Dispose();
-        _snapshotImage = null;
-      }
+      _snapshotImage?.Dispose();
+      _snapshotImage = null;
 
       size = this.GetSnapshotSize();
       if (!size.IsEmpty)

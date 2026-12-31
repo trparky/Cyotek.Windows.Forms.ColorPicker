@@ -137,12 +137,8 @@ namespace Cyotek.Windows.Forms
       if (disposing)
       {
         components?.Dispose();
-
-        if (_textureBrush != null)
-        {
-          _textureBrush.Dispose();
-          _textureBrush = null;
-        }
+        _textureBrush?.Dispose();
+        _textureBrush = null;
       }
 
       base.Dispose(disposing);
