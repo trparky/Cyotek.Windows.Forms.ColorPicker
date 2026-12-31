@@ -1,0 +1,113 @@
+name: Build and publish ColorPicker
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Create a GitHub Release
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read version from library project
+        id: version
+        run: |
+          $project = 'Cyotek.Windows.Forms.ColorPicker/Cyotek.Windows.Forms.ColorPicker.csproj'
+          [xml]$projectXml = Get-Content -LiteralPath $project -Raw
+          $prefixNodes = @($projectXml.SelectNodes('/Project/PropertyGroup/VersionPrefix'))
+          $suffixNodes = @($projectXml.SelectNodes('/Project/PropertyGroup/VersionSuffix'))
+          if ($prefixNodes.Count -ne 1) {
+            throw 'Expected exactly one VersionPrefix in the library project.'
+          }
+          if ($suffixNodes.Count -gt 1) {
+            throw 'Expected at most one VersionSuffix in the library project.'
+          }
+          $prefix = $prefixNodes[0].InnerText.Trim()
+          $suffix = if ($suffixNodes.Count -eq 1) { $suffixNodes[0].InnerText.Trim() } else { '' }
+          if ($prefix -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid VersionPrefix: $prefix"
+          }
+          if ($suffix -and $suffix -notmatch '^[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*$') {
+            throw "Invalid VersionSuffix: $suffix"
+          }
+          $version = if ($suffix) { "$prefix-$suffix" } else { $prefix }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$([bool]$suffix)" >> $env:GITHUB_OUTPUT
+          Write-Host "Building version $version"
+
+      - name: Restore
+        run: dotnet restore Cyotek.Windows.Forms.ColorPicker.sln
+
+      - name: Build
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dotnet build Cyotek.Windows.Forms.ColorPicker.sln -c Release --no-restore "-p:Version=$env:PACKAGE_VERSION"
+
+      - name: Test .NET 10
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dotnet test Cyotek.Windows.Forms.ColorPicker.Tests/Cyotek.Windows.Forms.ColorPicker.Tests.csproj -c Release -f net10.0-windows --no-build --no-restore "-p:Version=$env:PACKAGE_VERSION"
+
+      - name: Pack library
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dotnet pack Cyotek.Windows.Forms.ColorPicker/Cyotek.Windows.Forms.ColorPicker.csproj -c Release --no-build --no-restore -o artifacts "-p:Version=$env:PACKAGE_VERSION"
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: ColorPicker-${{ steps.version.outputs.version }}
+          path: artifacts/*
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          $tag = "v$env:PACKAGE_VERSION"
+          git ls-remote --exit-code --tags origin "refs/tags/$tag"
+          if ($LASTEXITCODE -eq 0) {
+            throw "Tag $tag already exists. Choose a new version before publishing."
+          }
+          if ($LASTEXITCODE -ne 2) {
+            throw 'Could not check the remote tag.'
+          }
+          $global:LASTEXITCODE = 0
+          $packages = @(Get-ChildItem -LiteralPath artifacts -File | Where-Object { $_.Extension -in '.nupkg', '.snupkg' } | ForEach-Object FullName)
+          if ($packages.Count -eq 0) {
+            throw 'No NuGet packages found.'
+          }
+          $releaseArgs = @('release', 'create', $tag, '--target', $env:GITHUB_SHA, '--title', "Version $env:PACKAGE_VERSION", '--generate-notes')
+          if ($env:PRERELEASE -eq 'true') {
+            $releaseArgs += '--prerelease'
+          }
+          gh @releaseArgs @packages
